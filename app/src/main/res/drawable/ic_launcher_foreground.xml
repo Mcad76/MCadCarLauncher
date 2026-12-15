@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Aro del volante -->
+    <path
+        android:pathData="M54,27 A27,27 0 1,1 53.9,27"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Radio interior -->
+    <path
+        android:pathData="M54,39 A15,15 0 1,1 53.9,39"
+        android:strokeColor="#2EC4B6"
+        android:strokeWidth="2.5"
+        android:fillColor="#00000000" />
+    <!-- Cabina central -->
+    <path
+        android:pathData="M54,46 A8,8 0 1,1 53.9,46"
+        android:fillColor="#FFB703" />
+    <!-- Radios -->
+    <path
+        android:pathData="M54,54 L54,34"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M48,58 L31,64"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M60,58 L77,64"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+</vector>
