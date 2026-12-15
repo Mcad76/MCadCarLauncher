@@ -37,7 +37,7 @@ class SpeedGaugeView(context: Context) : View(context) {
         if (changed) invalidate()
     }
 
-    fun setMaxSpeed(max: Float) {
+    fun updateMaxSpeed(max: Float) {
         if (maxSpeed != max) { maxSpeed = max; invalidate() }
     }
 

@@ -302,7 +302,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(theme.accentSoft)
         })
         topRow.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        topRow.addView(headerIcon("✎", editMode) { setEditMode(!editMode) },
+        topRow.addView(headerIcon("✎", editMode) { applyEditMode(!editMode) },
             LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         topRow.addView(headerIcon("◉", false) { startVoice() },
             LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
@@ -451,7 +451,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setStatus("Escritorio ${desktopName(desktopIndex)} restablecido")
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { marginEnd = dp(6) })
-        row.addView(editChip("Listo ✓", true) { setEditMode(false) },
+        row.addView(editChip("Listo ✓", true) { applyEditMode(false) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         bar.addView(row)
         content.addView(bar, FrameLayout.LayoutParams(
@@ -462,7 +462,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
-    private fun setEditMode(enabled: Boolean) {
+    private fun applyEditMode(enabled: Boolean) {
         if (editMode == enabled && (enabled || page == 0)) return
         if (!enabled) homeCanvas?.saveLayout()
         editMode = enabled
@@ -683,7 +683,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         AlertDialog.Builder(this).setTitle(spec.label).setItems(options) { _, which ->
             when (which) {
                 0 -> configureWidget(id)
-                1 -> setEditMode(true)
+                1 -> applyEditMode(true)
                 2 -> homeCanvas?.scaleWidget(id, 1.12f)
                 3 -> homeCanvas?.scaleWidget(id, 0.89f)
                 4 -> homeCanvas?.resizeWidget(id, 0.05f, 0f)
@@ -710,7 +710,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "satellites" -> openPage(1)
             "battery", "clock", "shortcuts" -> openPage(5)
             "voice" -> startVoice()
-            else -> setEditMode(true)
+            else -> applyEditMode(true)
         }
     }
 

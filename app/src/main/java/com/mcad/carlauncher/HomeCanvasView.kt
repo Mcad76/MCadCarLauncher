@@ -429,7 +429,7 @@ class HomeCanvasView(private val host: MainActivity) : FrameLayout(host) {
         }
         root.addView(gauge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return Binding(root) {
-            gauge.setMaxSpeed(prefs.getInt("gauge_max", 240).toFloat())
+            gauge.updateMaxSpeed(prefs.getInt("gauge_max", 240).toFloat())
             val (speed, source) = host.speedAndSource()
             gauge.update(speed, host.telemetry.satellitesUsed, source)
         }
