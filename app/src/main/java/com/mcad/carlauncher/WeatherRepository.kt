@@ -95,11 +95,11 @@ class WeatherRepository(private val context: Context, private val onUpdate: () -
 
     fun useGps(): Boolean = prefs.getBoolean("use_gps", false)
     fun placeName(): String = prefs.getString("city", "Madrid") ?: "Madrid"
-    fun latitude(): Double = prefs.getDouble("lat", 40.4168)
-    fun longitude(): Double = prefs.getDouble("lon", -3.7038)
+    fun latitude(): Double = prefs.getString("lat", null)?.toDoubleOrNull() ?: 40.4168
+    fun longitude(): Double = prefs.getString("lon", null)?.toDoubleOrNull() ?: -3.7038
 
     fun configure(useGps: Boolean, city: String, lat: Double, lon: Double) {
-        prefs.edit().putBoolean("use_gps", useGps).putString("city", city).putDouble("lat", lat).putDouble("lon", lon)
+        prefs.edit().putBoolean("use_gps", useGps).putString("city", city).putString("lat", lat.toString()).putString("lon", lon.toString())
             .remove("cache").apply()
         data = null
         lastError = null

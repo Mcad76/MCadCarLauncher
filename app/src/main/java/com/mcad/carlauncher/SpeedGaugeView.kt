@@ -24,7 +24,7 @@ class SpeedGaugeView(context: Context) : View(context) {
 
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.StrokeCap.ROUND
+        strokeCap = Paint.Cap.ROUND
     }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -59,7 +59,7 @@ class SpeedGaugeView(context: Context) : View(context) {
         // Arco de fondo
         arcPaint.color = Color.argb(48, 255, 255, 255)
         arcPaint.strokeWidth = radius * 0.10f
-        arcPaint.strokeCap = Paint.StrokeCap.ROUND
+        arcPaint.strokeCap = Paint.Cap.ROUND
         canvas.drawArc(rect, startAngle, sweep, false, arcPaint)
 
         // Escala
@@ -71,7 +71,7 @@ class SpeedGaugeView(context: Context) : View(context) {
             val cosA = cos(rad).toFloat()
             val sinA = sin(rad).toFloat()
             paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.StrokeCap.ROUND
+            paint.strokeCap = Paint.Cap.ROUND
             paint.strokeWidth = radius * (if (i % 2 == 0) 0.032f else 0.018f)
             paint.color = Color.argb(if (i % 2 == 0) 230 else 120, Color.red(muted), Color.green(muted), Color.blue(muted))
             canvas.drawLine(cx + cosA * radius * 0.985f, cy + sinA * radius * 0.985f,
@@ -92,7 +92,7 @@ class SpeedGaugeView(context: Context) : View(context) {
         if (current != null && fraction > 0f) {
             arcPaint.color = accent
             arcPaint.strokeWidth = radius * 0.10f
-            arcPaint.strokeCap = Paint.StrokeCap.ROUND
+            arcPaint.strokeCap = Paint.Cap.ROUND
             canvas.drawArc(rect, startAngle, sweep * fraction, false, arcPaint)
         }
 
@@ -102,7 +102,7 @@ class SpeedGaugeView(context: Context) : View(context) {
         val cosN = cos(needleRad).toFloat()
         val sinN = sin(needleRad).toFloat()
         paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.StrokeCap.ROUND
+        paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = radius * 0.045f
         paint.color = if (current == null) Color.argb(130, 255, 255, 255) else accentSoft
         canvas.drawLine(cx - cosN * radius * 0.14f, cy - sinN * radius * 0.14f,

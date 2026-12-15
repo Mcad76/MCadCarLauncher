@@ -14,6 +14,7 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -28,7 +29,7 @@ import kotlin.math.*
  * coordenadas normalizadas (0..1) y tamaño libre. Se puede cambiar de escritorio deslizando,
  * mantener pulsado un widget para opciones y entrar en modo edición para arrastrar y pellizcar.
  */
-class HomeCanvasView(private val host: MainActivity) : ViewGroup(host) {
+class HomeCanvasView(private val host: MainActivity) : FrameLayout(host) {
 
     data class WidgetLayout(val id: String, var x: Float, var y: Float, var w: Float, var h: Float)
     data class WidgetSpec(val id: String, val label: String, val description: String, val minW: Float, val minH: Float, val defW: Float, val defH: Float)
@@ -165,9 +166,9 @@ class HomeCanvasView(private val host: MainActivity) : ViewGroup(host) {
         clipChildren = true
         bgView.theme = theme
         bgView.photo = host.wallpaperBitmap
-        addView(bgView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(bgView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         dots.isClickable = false
-        addView(dots, LayoutParams(host.dp(86), host.dp(22)).apply {
+        addView(dots, FrameLayout.LayoutParams(host.dp(86), host.dp(22)).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             bottomMargin = host.dp(1)
         })
@@ -282,7 +283,7 @@ class HomeCanvasView(private val host: MainActivity) : ViewGroup(host) {
             val h = (l.h * height).toInt().coerceAtLeast(host.dp(48))
             val binding = createWidget(l, w, h)
             val v = binding.view
-            val lp = LayoutParams(w, h).apply {
+            val lp = FrameLayout.LayoutParams(w, h).apply {
                 leftMargin = (l.x * width).toInt()
                 topMargin = (l.y * height).toInt()
             }
@@ -844,7 +845,7 @@ class HomeCanvasView(private val host: MainActivity) : ViewGroup(host) {
     // ------------------------------------------------------------------ posicionamiento y edición
 
     private fun applyLayoutParams(v: View, l: WidgetLayout) {
-        val lp = v.layoutParams as LayoutParams
+        val lp = v.layoutParams as FrameLayout.LayoutParams
         val w = (l.w * width).toInt().coerceAtLeast(host.dp(64))
         val h = (l.h * height).toInt().coerceAtLeast(host.dp(48))
         lp.width = w
@@ -965,7 +966,7 @@ class HomeCanvasView(private val host: MainActivity) : ViewGroup(host) {
         if (index < 0) return
         val binding = createWidget(layout, w, h)
         val nv = binding.view
-        val lp = LayoutParams(w, h).apply {
+        val lp = FrameLayout.LayoutParams(w, h).apply {
             leftMargin = (layout.x * width).toInt()
             topMargin = (layout.y * height).toInt()
         }

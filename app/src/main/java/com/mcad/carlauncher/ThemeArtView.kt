@@ -8,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
@@ -59,7 +60,7 @@ class ThemeArtView(context: Context) : View(context) {
         val scale = max(w / iw, h / ih)
         val sw = w / scale
         val sh = h / scale
-        val src = RectF((iw - sw) / 2f, (ih - sh) / 2f, (iw + sw) / 2f, (ih + sh) / 2f)
+        val src = Rect(((iw - sw) / 2f).toInt(), ((ih - sh) / 2f).toInt(), ((iw + sw) / 2f).toInt(), ((ih + sh) / 2f).toInt())
         canvas.drawBitmap(bitmap, src, RectF(0f, 0f, w, h), p)
         // Degradado para mantener legibles los widgets sobre cualquier fotografía.
         p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0x8A000000.toInt(), 0x26000000, 0x8F000000.toInt()), floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP)
@@ -76,7 +77,7 @@ class ThemeArtView(context: Context) : View(context) {
     private fun fill(p: Paint, color: Int) { p.style = Paint.Style.FILL; p.color = color; p.shader = null }
     private fun line(p: Paint, color: Int, width: Float) {
         p.style = Paint.Style.STROKE; p.color = color; p.strokeWidth = width; p.shader = null
-        p.strokeCap = Paint.StrokeCap.ROUND; p.strokeJoin = Paint.StrokeJoin.ROUND
+        p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
     }
 
     // ------------------------------------------------------------------ 1. Simpsons (cartoon original)
@@ -115,14 +116,14 @@ class ThemeArtView(context: Context) : View(context) {
         // Carretera
         val road = Path().apply {
             moveTo(590f, 452f); lineTo(662f, 452f)
-            quadraticBezierTo(720f, 520f, 980f, 600f)
+            quadTo(720f, 520f, 980f, 600f)
             lineTo(390f, 600f)
-            quadraticBezierTo(565f, 530f, 590f, 452f); close()
+            quadTo(565f, 530f, 590f, 452f); close()
         }
         fill(p, Color.rgb(108, 112, 118)); canvas.drawPath(road, p)
         line(p, Color.rgb(246, 244, 232), 6f)
-        canvas.drawPath(Path().apply { moveTo(590f, 452f); quadraticBezierTo(565f, 530f, 390f, 600f) }, p)
-        canvas.drawPath(Path().apply { moveTo(662f, 452f); quadraticBezierTo(720f, 520f, 980f, 600f) }, p)
+        canvas.drawPath(Path().apply { moveTo(590f, 452f); quadTo(565f, 530f, 390f, 600f) }, p)
+        canvas.drawPath(Path().apply { moveTo(662f, 452f); quadTo(720f, 520f, 980f, 600f) }, p)
         line(p, Color.rgb(255, 207, 48), 8f)
         for (t in listOf(0.18f, 0.38f, 0.60f, 0.84f)) {
             val q = quadPoint(626f, 452f, 655f, 548f, 700f, 600f, t)
@@ -181,11 +182,11 @@ class ThemeArtView(context: Context) : View(context) {
         fill(fillP, Color.argb(60, 0, 0, 0)); canvas.drawOval(RectF(-8f, 56f, 150f, 76f), fillP)
         // Carrocería
         val body = Path().apply {
-            moveTo(6f, 38f); quadraticBezierTo(6f, 18f, 28f, 16f); lineTo(56f, 16f)
-            lineTo(74f, -12f); quadraticBezierTo(80f, -20f, 92f, -20f); lineTo(114f, -20f)
-            quadraticBezierTo(124f, -20f, 130f, -10f); lineTo(142f, 16f)
-            quadraticBezierTo(154f, 20f, 152f, 38f); quadraticBezierTo(150f, 48f, 138f, 48f)
-            lineTo(16f, 48f); quadraticBezierTo(6f, 48f, 6f, 38f); close()
+            moveTo(6f, 38f); quadTo(6f, 18f, 28f, 16f); lineTo(56f, 16f)
+            lineTo(74f, -12f); quadTo(80f, -20f, 92f, -20f); lineTo(114f, -20f)
+            quadTo(124f, -20f, 130f, -10f); lineTo(142f, 16f)
+            quadTo(154f, 20f, 152f, 38f); quadTo(150f, 48f, 138f, 48f)
+            lineTo(16f, 48f); quadTo(6f, 48f, 6f, 38f); close()
         }
         fill(fillP, Color.rgb(255, 210, 31)); canvas.drawPath(body, fillP); canvas.drawPath(body, outP)
         // Ventanillas

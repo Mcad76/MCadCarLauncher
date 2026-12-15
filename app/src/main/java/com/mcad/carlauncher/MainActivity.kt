@@ -340,7 +340,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 setPadding(dp(14), dp(4), dp(14), dp(14))
             }
             body = b
-            scroll.addView(b, ScrollView.LayoutParams(
+            scroll.addView(b, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             content.addView(scroll, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -572,6 +572,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         AlertDialog.Builder(this).setTitle("Aplicaciones instaladas").setItems(names) { _, n ->
             launchApp(apps[n])
         }.setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun configureDesktopWidgets() {
+        val canvas = homeCanvas ?: return
+        val specs = HomeCanvasView.WIDGETS
+        val present = canvas.currentLayouts().map { it.id }.toSet()
+        val checked = BooleanArray(specs.size) { specs[it].id in present }
+        AlertDialog.Builder(this)
+            .setTitle("Widgets · ${desktopName(desktopIndex)}")
+            .setMultiChoiceItems(specs.map { it.label }.toTypedArray(), checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton("Listo") { _, _ ->
+                specs.forEachIndexed { index, spec ->
+                    val has = canvas.currentLayouts().any { it.id == spec.id }
+                    if (checked[index] && !has) canvas.addWidget(spec.id)
+                    else if (!checked[index] && has) canvas.removeWidget(spec.id)
+                }
+                canvas.reloadWidgets()
+                setStatus("Widgets actualizados en ${desktopName(desktopIndex)}")
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     fun chooseFavoriteApps() {
@@ -1034,7 +1057,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addRow("MONITOR CAN ON" to { setCanBusTrace(true) }, "MONITOR CAN OFF" to { setCanBusTrace(false) })
         addRow("CONFIGURAR PERFIL" to { canbusSettings() }, "PERFILES" to { selectCanbusProfile() })
         addRow("IMPORTAR PERFIL" to { importCanbusProfile() }, "EXPORTAR PERFIL" to { exportCanbusProfile() })
-        addButton("MANTENIMIENTO Y REVISIONES") { maintenance() }
+        addButton("MANTENIMIENTO Y REVISIONES") { openMaintenance() }
         addCard("Compatibilidad", "Los perfiles ELM327 configuran únicamente OBD-II externo. La lectura Hiworld es pasiva: se muestran los broadcasts recibidos y sus campos originales. Las acciones candidatas y los nombres de señales no se dan por confirmados hasta recibir datos reales de tu firmware.")
     }
 
@@ -1610,7 +1633,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun diagnostic() {
+    fun diagnostic() {
         val adapter = BluetoothAdapter.getDefaultAdapter()
         if (adapter == null) {
             AlertDialog.Builder(this).setTitle("Diagnóstico OBD2")
@@ -1773,7 +1796,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     // ------------------------------------------------------------------ mantenimiento
 
-    private fun openMaintenance() {
+    fun openMaintenance() {
         val records = MaintenanceStore.load(this).toMutableList()
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
         val kmNow = EditText(this).apply {
