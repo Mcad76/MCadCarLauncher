@@ -112,7 +112,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // ------------------------------------------------------------------ voz y multimedia
 
     private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeech: String? = null
     private var speech: SpeechRecognizer? = null
+    private var voiceListening = false
     private var player: MediaPlayer? = null
     private val tracks = mutableListOf<Track>()
     private var currentTrack = -1
@@ -232,10 +235,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onInit(code: Int) {
         if (code == TextToSpeech.SUCCESS) {
+            ttsReady = true
             val result = tts?.setLanguage(Locale("es", "ES"))
             applyPreferredTtsVoice()
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED)
                 statusOrToast("El motor TTS no tiene español instalado")
+            pendingSpeech?.let { text ->
+                pendingSpeech = null
+                runCatching { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mcad-pending") }
+            }
+        } else {
+            ttsReady = false
+            statusOrToast("El motor de voz del dispositivo no está disponible")
         }
     }
 
@@ -248,6 +259,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speech?.destroy(); speech = null
         runCatching { player?.release() }; player = null
         obd2Client?.disconnect(); obd2Client = null
+        ttsReady = false
+        pendingSpeech = null
         tts?.stop(); tts?.shutdown(); tts = null
         super.onDestroy()
     }
@@ -501,7 +514,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     fun openPage(n: Int) {
         page = n.coerceIn(0, 5)
         prefs.edit().putInt("page", page).apply()
-        render()
+        mainHandler.post { if (!isFinishing && !isDestroyed) render() }
     }
 
     // ------------------------------------------------------------------ API usada por HomeCanvasView
@@ -536,33 +549,75 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 501)
             return
         }
+        if (voiceListening) {
+            setStatus("Ya estoy escuchando…")
+            return
+        }
         try {
-            speech?.destroy()
-            speech = SpeechRecognizer.createSpeechRecognizer(this)
-            speech?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(p: Bundle?) { setStatus("Escuchando…") }
-                override fun onBeginningOfSpeech() { setStatus("Te escucho") }
-                override fun onRmsChanged(r: Float) {}
-                override fun onBufferReceived(b: ByteArray?) {}
-                override fun onEndOfSpeech() { setStatus("Procesando…") }
-                override fun onError(e: Int) { setStatus("No se ha entendido. Pulsa el botón de voz para repetir.") }
-                override fun onResults(b: Bundle?) {
-                    val s = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    if (s != null) handleCommand(s) else setStatus("Sin resultado de voz")
-                }
-                override fun onPartialResults(b: Bundle?) {}
-                override fun onEvent(t: Int, b: Bundle?) {}
-            })
+            val recognizer = speech ?: SpeechRecognizer.createSpeechRecognizer(this).also {
+                it.setRecognitionListener(createRecognitionListener())
+                speech = it
+            }
+            voiceListening = true
             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                // Reducen la espera de silencio al terminar de hablar (los reconoce Google).
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 650L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 650L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 700L)
             }
-            speech?.startListening(i)
+            recognizer.startListening(i)
             setStatus("Escuchando…")
         } catch (e: Exception) {
+            voiceListening = false
+            discardSpeechRecognizer()
             setStatus("Error de voz: ${e.localizedMessage}")
         }
+    }
+
+    private fun createRecognitionListener(): RecognitionListener = object : RecognitionListener {
+        override fun onReadyForSpeech(p: Bundle?) { setStatus("Escuchando…") }
+        override fun onBeginningOfSpeech() { setStatus("Te escucho") }
+        override fun onRmsChanged(r: Float) {}
+        override fun onBufferReceived(b: ByteArray?) {}
+        override fun onEndOfSpeech() { setStatus("Procesando…") }
+        override fun onError(e: Int) {
+            voiceListening = false
+            when (e) {
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                    setStatus("No te he oído. Pulsa el botón de voz para repetir.")
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                    runCatching { speech?.cancel() }
+                    setStatus("El reconocedor está ocupado; inténtalo otra vez.")
+                }
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                    setStatus("Sin conexión para reconocer la voz. Revisa la red o usa la escucha offline.")
+                else -> {
+                    discardSpeechRecognizer()
+                    setStatus("No se ha entendido (código $e). Pulsa el botón de voz para repetir.")
+                }
+            }
+        }
+        override fun onResults(b: Bundle?) {
+            voiceListening = false
+            val s = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+            if (s != null) handleCommand(s) else setStatus("Sin resultado de voz")
+        }
+        override fun onPartialResults(b: Bundle?) {
+            val partial = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+            if (!partial.isNullOrBlank()) setStatus(partial)
+        }
+        override fun onEvent(t: Int, b: Bundle?) {}
+    }
+
+    private fun discardSpeechRecognizer() {
+        voiceListening = false
+        val current = speech
+        speech = null
+        runCatching { current?.destroy() }
     }
 
     fun showApps() {
@@ -1319,8 +1374,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         prefs.edit().putInt("theme", themeIndex).apply()
         theme = LauncherThemes.themeFor(prefs, themeIndex)
         loadWallpaperBitmap()
-        render()
         say("Tema ${theme.name} activado")
+        render()
     }
 
     private fun chooseCustomAccent() {
@@ -2056,7 +2111,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Divertida" -> "¡Vamos allá! $text"
             else -> text
         }
-        runCatching { tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "mcad-${System.currentTimeMillis()}") }
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            pendingSpeech = spoken
+            return
+        }
+        runCatching { engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "mcad-${System.currentTimeMillis()}") }
     }
 
     // ------------------------------------------------------------------ resultados de activities y permisos

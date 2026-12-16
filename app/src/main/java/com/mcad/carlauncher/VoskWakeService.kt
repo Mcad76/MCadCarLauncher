@@ -10,6 +10,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import org.vosk.Model
@@ -28,6 +29,7 @@ class VoskWakeService : Service() {
     private var worker: Thread? = null
     private var wakePhrase = "hola coche"
     private var armed = false
+    private var armedAt = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,6 +48,7 @@ class VoskWakeService : Service() {
 
     private fun listen(path: String) {
         try {
+            sendStatus("Cargando modelo de voz offline…")
             model = Model(path)
             recognizer = Recognizer(model!!, 16000.0f)
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -57,9 +60,19 @@ class VoskWakeService : Service() {
             val buffer = ByteArray(4096)
             while (running.get()) {
                 val count = recorder?.read(buffer, 0, buffer.size) ?: -1
-                if (count > 0 && recognizer?.acceptWaveForm(buffer, count) == true) {
-                    val text = normalizeSpeech(JSONObject(recognizer?.result ?: "{}").optString("text"))
-                    consume(text)
+                if (count > 0) {
+                    val ended = recognizer?.acceptWaveForm(buffer, count) == true
+                    if (ended) {
+                        val text = normalizeSpeech(JSONObject(recognizer?.result ?: "{}").optString("text"))
+                        consumeFinal(text)
+                    } else {
+                        val partial = normalizeSpeech(JSONObject(recognizer?.partialResult ?: "{}").optString("partial"))
+                        consumePartial(partial)
+                    }
+                    if (armed && SystemClock.uptimeMillis() - armedAt > ARM_TIMEOUT_MS) {
+                        armed = false
+                        sendStatus("Tiempo de espera agotado. Di la frase de activación para empezar.")
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -79,24 +92,50 @@ class VoskWakeService : Service() {
         return plain.replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
+    /** Detecta la frase de activación en los resultados parciales: arma el asistente sin esperar al silencio. */
     @Synchronized
-    private fun consume(text: String) {
-        if (text.isBlank()) return
-        if (!armed && text.contains(wakePhrase)) {
-            val commandInSameUtterance = text.substringAfter(wakePhrase).trim()
-            if (commandInSameUtterance.isNotBlank()) {
-                armed = false
-                sendCommand(commandInSameUtterance)
-            } else {
-                armed = true
-                sendStatus("Activación detectada. Di el comando.")
+    private fun consumePartial(text: String) {
+        if (text.isBlank() || armed || wakePhrase.isBlank()) return
+        if (text.contains(wakePhrase)) {
+            armed = true
+            armedAt = SystemClock.uptimeMillis()
+            sendStatus("Activación detectada. Di el comando.")
+        }
+    }
+
+    @Synchronized
+    private fun consumeFinal(text: String) {
+        if (text.isBlank()) {
+            if (armed) sendStatus("No te he entendido. Di el comando.")
+            return
+        }
+        if (!armed) {
+            if (wakePhrase.isNotBlank() && text.contains(wakePhrase)) {
+                val commandInSameUtterance = text.substringAfter(wakePhrase).trim()
+                if (commandInSameUtterance.isNotBlank()) {
+                    sendCommand(commandInSameUtterance)
+                } else {
+                    armed = true
+                    armedAt = SystemClock.uptimeMillis()
+                    sendStatus("Activación detectada. Di el comando.")
+                }
             }
             return
         }
-        if (armed) {
-            armed = false
-            sendCommand(text)
+        // Ya estábamos armados (normalmente por un resultado parcial): el texto puede contener
+        // solo la frase de activación o la frase seguida del comando en la misma locución.
+        val command = if (wakePhrase.isNotBlank() && text.contains(wakePhrase)) {
+            text.substringAfter(wakePhrase).trim()
+        } else {
+            text
         }
+        if (command.isBlank()) {
+            armedAt = SystemClock.uptimeMillis()
+            sendStatus("Te escucho. Di el comando.")
+            return
+        }
+        armed = false
+        sendCommand(command)
     }
 
     private fun sendCommand(command: String) {
@@ -139,5 +178,6 @@ class VoskWakeService : Service() {
         const val EXTRA_STATUS = "status"
         private const val CHANNEL = "mcad_carlauncher_voice"
         private const val NOTIFICATION_ID = 4401
+        private const val ARM_TIMEOUT_MS = 9000L
     }
 }

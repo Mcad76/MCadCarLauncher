@@ -3,7 +3,7 @@
 **Launcher Android de coche** creado por **MCad** para radios Android (estilo Car Launcher), con **6 interfaces**, escritorio libre de widgets, velocímetro, música, navegación, diagnóstico OBD2/CANBUS, climatología y **asistente de voz offline**.
 
 - **Paquete:** `com.mcad.carlauncher`
-- **Versión:** 1.0.0
+- **Versión:** 1.0.1
 - **Android mínimo:** 8.0 (API 26) · **Target:** Android 15 (API 35)
 - **Idioma:** Español
 - **Autor:** MCad
@@ -69,8 +69,8 @@ Escritorios **Principal**, **Multimedia** y **Vehículo**, con posición y tama�
 ### Voz offline y manos libres
 - **Reconocimiento offline con Vosk** (modelo español `vosk-model-small-es-0.42` incluido; se descomprime y copia al almacenamiento privado en el primer inicio).
 - Botón de voz: usa el reconocedor de Android si está disponible (con permiso de micrófono).
-- **Escucha continua** con frase de activación configurable (por defecto «Hola, coche») mediante servicio en primer plano y notificación persistente.
-- **TTS** en español para respuestas, con selección de voz/personalidad si el motor del dispositivo las ofrece.
+- **Escucha continua** con frase de activación configurable (por defecto «Hola, coche») mediante servicio en primer plano y notificación persistente. La activación se detecta en los resultados parciales de Vosk para responder antes, sin esperar al silencio.
+- **TTS** en español para respuestas, con selección de voz/personalidad si el motor del dispositivo las ofrece. Si el motor aún se está iniciando, la respuesta queda en cola y se pronuncia en cuanto está listo.
 - Comandos personalizados (`frase = acción`).
 
 ### Comandos de voz incluidos
