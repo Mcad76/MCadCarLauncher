@@ -62,6 +62,10 @@ data class Track(val title: String, val artist: String, val uri: Uri)
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
+    companion object {
+        const val ACTION_VOICE = "com.mcad.carlauncher.action.VOICE"
+    }
+
     data class MediaStatus(val title: String, val artist: String, val playing: Boolean)
     data class BatteryStatus(val level: Int, val charging: Boolean)
 
@@ -97,6 +101,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var obdDetailView: TextView? = null
     private var lastWeatherRequestAt = 0L
     private var lastRoadAlert = ""
+    private var locationPermissionPending = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -167,6 +172,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         roadAlerts.load()
         loadWallpaperBitmap()
         render()
+        mainHandler.postDelayed({ if (!locationPermissionPending) setupFloatingBubble() }, 900L)
+        if (intent?.action == ACTION_VOICE) mainHandler.postDelayed({ startVoice() }, 550L)
         ensureBundledVoskModel()
         mainHandler.post(ticker)
         requestLocationIfNeeded()
@@ -197,8 +204,60 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent?.action == VoskWakeService.ACTION_COMMAND) {
-            intent.getStringExtra(VoskWakeService.EXTRA_COMMAND)?.let { handleCommand(it) }
+        when (intent?.action) {
+            ACTION_VOICE -> mainHandler.post { startVoice() }
+            VoskWakeService.ACTION_COMMAND ->
+                intent.getStringExtra(VoskWakeService.EXTRA_COMMAND)?.let { handleCommand(it) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (prefs.getBoolean("floating_bubble_enabled", true) && Settings.canDrawOverlays(this)) {
+            FloatingBubbleService.start(this)
+        }
+    }
+
+    private fun setupFloatingBubble() {
+        if (!prefs.getBoolean("floating_bubble_enabled", true)) return
+        if (Settings.canDrawOverlays(this)) {
+            FloatingBubbleService.start(this)
+            return
+        }
+        if (!prefs.getBoolean("floating_bubble_prompted", false)) {
+            prefs.edit().putBoolean("floating_bubble_prompted", true).apply()
+            requestOverlayPermission()
+        }
+    }
+
+    private fun requestOverlayPermission() {
+        AlertDialog.Builder(this)
+            .setTitle("Burbuja de voz flotante")
+            .setMessage("Para que la burbuja esté siempre disponible sobre el mapa, la música o cualquier otra app, permite a MCadCarLauncher mostrar ventanas sobre otras aplicaciones.\n\nLa burbuja se activará automáticamente al iniciar el launcher y al reiniciar el equipo.")
+            .setPositiveButton("Abrir ajustes") { _, _ ->
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                }.onFailure {
+                    statusOrToast("Abre Ajustes > Aplicaciones > MCadCarLauncher > Mostrar sobre otras apps")
+                }
+            }
+            .setNegativeButton("Ahora no", null)
+            .show()
+    }
+
+    private fun enableFloatingBubble(enabled: Boolean) {
+        prefs.edit().putBoolean("floating_bubble_enabled", enabled).apply()
+        if (!enabled) {
+            FloatingBubbleService.stop(this)
+            statusOrToast("Burbuja flotante desactivada")
+            return
+        }
+        if (Settings.canDrawOverlays(this)) {
+            FloatingBubbleService.start(this)
+            statusOrToast("Burbuja flotante activada")
+        } else {
+            prefs.edit().putBoolean("floating_bubble_prompted", true).apply()
+            requestOverlayPermission()
         }
     }
 
@@ -208,6 +267,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             onTelemetryChange()
         } else if (!prefs.getBoolean("location_prompted", false)) {
             prefs.edit().putBoolean("location_prompted", true).apply()
+            locationPermissionPending = true
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -1204,11 +1264,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addButton("ABRIR CONFIGURACIÓN CANBUS ORIGINAL") { openFactoryCanBusSettings() }
         addRow("MONITOR CAN ON" to { setCanBusTrace(true) }, "MONITOR CAN OFF" to { setCanBusTrace(false) })
         addRow("PERFILES OBD2" to { canbusSettings() }, "APLICACIONES" to { showApps() })
+        addRow(
+            "BURBUJA FLOTANTE ON" to { enableFloatingBubble(true) },
+            "BURBUJA FLOTANTE OFF" to { enableFloatingBubble(false) }
+        )
+        addButton("PERMISO PARA MOSTRAR SOBRE OTRAS APPS") { requestOverlayPermission() }
+        addCard("Burbuja flotante", "Se inicia automáticamente con el launcher y tras reiniciar el equipo. Toca la burbuja para hablar; mantén pulsada para abrir MCadCarLauncher. Requiere el permiso «Mostrar sobre otras aplicaciones».")
         addButton("AJUSTES ANDROID") {
             runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                 .onFailure { statusOrToast("No se pudo abrir Ajustes de Android") }
         }
-        addCard("Información de la aplicación", "MCadCarLauncher 1.0.0 · MCad · Android 8.0 o superior\nDiseño adaptado a pantallas de radio Android. Launcher alternativo (HOME) con escritorio libre, temas, voz offline, GPS y OBD2.")
+        addCard("Información de la aplicación", "MCadCarLauncher 1.0.2 · MCad · Android 8.0 o superior\nDiseño adaptado a pantallas de radio Android. Launcher alternativo (HOME) con escritorio libre, temas, voz offline, GPS y OBD2.")
     }
 
     private fun openOpacitySettings() {
@@ -2178,12 +2244,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             703 -> if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) diagnostic()
             707 -> if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoskWake()
                 else statusOrToast("Sin permiso de micrófono no se puede usar la escucha continua")
-            710 -> if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
-                telemetry.start()
-                onTelemetryChange()
-                statusOrToast("Ubicación concedida: GPS, clima y satélites activos")
-            } else {
-                statusOrToast("Sin permiso de ubicación: GPS, clima por GPS y satélites no disponibles")
+            710 -> {
+                locationPermissionPending = false
+                if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                    telemetry.start()
+                    onTelemetryChange()
+                    statusOrToast("Ubicación concedida: GPS, clima y satélites activos")
+                } else {
+                    statusOrToast("Sin permiso de ubicación: GPS, clima por GPS y satélites no disponibles")
+                }
+                mainHandler.postDelayed({ setupFloatingBubble() }, 350L)
             }
         }
     }

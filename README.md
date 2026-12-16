@@ -3,7 +3,7 @@
 **Launcher Android de coche** creado por **MCad** para radios Android (estilo Car Launcher), con **6 interfaces**, escritorio libre de widgets, velocímetro, música, navegación, diagnóstico OBD2/CANBUS, climatología y **asistente de voz offline**.
 
 - **Paquete:** `com.mcad.carlauncher`
-- **Versión:** 1.0.1
+- **Versión:** 1.0.2
 - **Android mínimo:** 8.0 (API 26) · **Target:** Android 15 (API 35)
 - **Idioma:** Español
 - **Autor:** MCad
@@ -66,6 +66,13 @@ Escritorios **Principal**, **Multimedia** y **Vehículo**, con posición y tama�
 - **Mantenimiento**: registro de revisiones con avisos por fecha o kilometraje.
 - No se inventan datos: si no hay adaptador o señal, los campos aparecen vacíos.
 
+### Burbuja flotante de voz
+- Burbuja circular sobre cualquier aplicación (mapa, música, etc.) para abrir el asistente con un toque.
+- Se **activa automáticamente al iniciar el launcher** y también **al reiniciar el equipo**.
+- Se puede arrastrar a cualquier borde; la posición se guarda.
+- Un toque abre la voz; una pulsación larga abre MCadCarLauncher.
+- Requiere el permiso de Android **«Mostrar sobre otras aplicaciones»** (`SYSTEM_ALERT_WINDOW`), que el sistema no permite conceder automáticamente. Se solicita la primera vez y puede cambiarse desde Ajustes.
+
 ### Voz offline y manos libres
 - **Reconocimiento offline con Vosk** (modelo español `vosk-model-small-es-0.42` incluido; se descomprime y copia al almacenamiento privado en el primer inicio).
 - Botón de voz: usa el reconocedor de Android si está disponible (con permiso de micrófono).
@@ -101,6 +108,8 @@ Escritorios **Principal**, **Multimedia** y **Vehículo**, con posición y tama�
 - **Bluetooth**: conexión con adaptador OBD2 ELM327.
 - **Internet**: consulta del tiempo (Open-Meteo).
 - **Notificaciones / sesiones multimedia**: control de reproductores externos.
+- **Mostrar sobre otras aplicaciones**: burbuja flotante de voz.
+- **Inicio del sistema**: reactivar la burbuja tras reiniciar el equipo.
 - **Lectura de audio**: biblioteca local de música.
 
 ---
@@ -146,6 +155,7 @@ app/src/main/assets/vosk-model-small-es-0.42/  # Modelo Vosk español (archivos 
 - **Control multimedia externo:** solo funciona con apps que expongan una `MediaSession` y tras conceder el acceso a notificaciones; no controla radios FM del sistema que no publiquen sesión.
 - **Mapa offline:** es un visor de teselas MBTiles raster que tú debes descargar e importar; no incluye mapas precargados ni cálculo de rutas sin conexión.
 - **Arte de los temas:** los fondos (incluido el estilo *cartoon* amarillo «Simpsons») son ilustraciones originales generadas por código; no incluyen personajes, logos ni imágenes con derechos de terceros.
+- **Burbuja flotante:** Android exige que el usuario conceda manualmente el permiso de superposición; la app no puede activarla sin ese permiso. Algunos fabricantes restringen el inicio automático tras reiniciar, por lo que puede ser necesario permitir «Autoarranque» en los ajustes del sistema.
 - **APK de depuración:** no está firmado con clave de release ni distribuido en tiendas.
 
 ---
